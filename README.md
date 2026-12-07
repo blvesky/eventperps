@@ -116,5 +116,5 @@ YES 边际价 `P_YES = Φ((y-x)/L)`；库存差护栏 `|(y−x)/L| ≤ 3.5`；�
 
 - 无链上部署、无钱包连接（赛前如有时间是最优先补强项；本评审未做，需另派工）。
 - Pyth 四个 feed ID 未在真实 Hermes 下验证（本机 Hermes 返回 401，见第 2 节）。
-- 演示视频脚本（DEMO_SCRIPT.md）中的 GitHub 仓库地址 `github.com/blvesky/eventperps` 未核实是否存在，提交前核对。
+- GitHub 仓库地址 `github.com/blvesky/eventperps` 已于 2026-12-07 创建并推送，为公开仓。
 - 本地模拟无身份体系：所有接口信任客户端传的地址字符串；修正 #7 只是策略层校验。
