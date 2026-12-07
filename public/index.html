@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventPerps — 5 分钟开盘事件预测市场（二元 YES/NO）· 高斯 pm-AMM</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="chassis">
+    <!-- Top Instrument Strip -->
+    <header class="topbar">
+      <div class="brand-block" id="brandHome" role="button" tabindex="0" title="返回盘口列表">
+        <div class="brand-row">
+          <span class="led led-live" id="oracleLed" aria-hidden="true"></span>
+          <h1 class="brand-title">EVENTPERPS</h1>
+          <span class="oracle-badge is-fallback" id="oracleModeBadge">模拟喂价（降级）</span>
+        </div>
+        <p class="brand-spec">5 分钟开盘 · 高斯 pm-AMM 自动做市 · Pyth 喂价 0 人工结算 · BluSky Studio</p>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="wallet-box">
+          <div class="wallet-meta">
+            <span class="mono-label">测试账户</span>
+            <span class="wallet-addr" id="walletAddr">demo-trader-1</span>
+          </div>
+          <div class="wallet-balance-row">
+            <span class="wallet-balance tabular" id="walletBalance">10,000.00</span>
+            <span class="wallet-unit">tUSDC</span>
+            <button class="btn-micro" id="faucetBtn" type="button">+5K 领水</button>
+          </div>
+        </div>
+        <button class="btn-primary btn-create-main" id="openCreateBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.5V13.5M2.5 8H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+          </svg>
+          <span>创建盘口</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Pyth Live Feed & Simulated Clock Bar -->
+    <section class="telemetry-strip" aria-label="预言机喂价与模拟时钟">
+      <div class="ticker-group" id="oracleTicker"></div>
+      <div class="clock-group">
+        <span class="mono-label">SIM CLOCK</span>
+        <span class="clock-readout tabular" id="simClock">--:--:--</span>
+        <button class="btn-micro" id="syncPythBtn" type="button" title="从 Pyth Hermes 拉取实时价格">拉取 Pyth</button>
+        <button class="btn-micro" id="advance10mBtn" type="button" title="推进模拟时钟 10 分钟并刷新喂价">+10m</button>
+        <button class="btn-micro" id="tickOracleBtn" type="button" title="刷新模拟喂价">模拟步进</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- VIEW 1: Market List -->
+    <main id="listView" class="view-container">
+      <div class="toolbar">
+        <div class="filter-group" id="categoryFilters" role="tablist" aria-label="盘口分类">
+          <button class="tab-btn active" data-cat="ALL" type="button">全部盘口</button>
+          <button class="tab-btn" data-cat="CRYPTO_PRICE" type="button">币价 · Pyth</button>
+          <button class="tab-btn" data-cat="SPORTS" type="button">体育赛事</button>
+          <button class="tab-btn" data-cat="GOVERNANCE" type="button">链上治理</button>
+        </div>
+        <div class="filter-group" id="statusFilters" role="tablist" aria-label="盘口状态">
+          <button class="tab-btn active" data-status="ALL" type="button">全部状态</button>
+          <button class="tab-btn" data-status="OPEN" type="button">交易中</button>
+          <button class="tab-btn" data-status="SETTLED" type="button">已结算</button>
+        </div>
+      </div>
+
+      <div id="marketGrid" class="market-grid"></div>
+    </main>
+
+    <!-- VIEW 2: Market Detail -->
+    <main id="detailView" class="view-container hidden">
+      <div class="detail-nav">
+        <button class="btn-secondary" id="backToListBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M10.5 3L5.5 8L10.5 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+          </svg>
+          <span>返回盘口列表</span>
+        </button>
+        <div class="detail-nav-actions">
+          <button class="btn-secondary" id="copyReceiptBtn" type="button">复制结构化凭证</button>
+          <button class="btn-secondary" id="exportAuditBtn" type="button">导出审计 JSON</button>
+        </div>
+      </div>
+
+      <div id="pauseBanner" class="pause-banner hidden" role="alert"></div>
+
+      <div class="detail-layout">
+        <section class="detail-left">
+          <div class="panel market-header-panel">
+            <div class="card-meta-row">
+              <span class="id-tag tabular" id="detailId">EP-101</span>
+              <span class="cat-tag" id="detailCat">币价 · Pyth</span>
+              <span class="status-pill" id="detailStatus">交易中</span>
+              <span class="countdown-tag tabular" id="detailCountdown">--:--:--</span>
+            </div>
+            <h2 class="detail-question" id="detailQuestion">加载中...</h2>
+            <div class="resolution-strip" id="detailResolution"></div>
+          </div>
+
+          <div class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <span class="mono-label">YES 实时隐含概率 · pm-AMM 曲线</span>
+                <div class="hero-prob-row">
+                  <span class="hero-prob tabular" id="detailProbYes">50.0%</span>
+                  <span class="hero-prob-sub tabular" id="detailPriceYes">$0.5000 / YES</span>
+                  <span class="hero-prob-no tabular" id="detailPriceNo">NO $0.5000</span>
+                </div>
+              </div>
+              <div class="chart-stats tabular">
+                <div><span class="mono-label">成交量</span><strong id="detailVol">$0.00</strong></div>
+                <div><span class="mono-label">池子深度 L</span><strong id="detailL">1500</strong></div>
+                <div><span class="mono-label">笔数</span><strong id="detailTradesCount">0</strong></div>
+              </div>
+            </div>
+            <div class="chart-wrap" id="priceChartWrap"></div>
+          </div>
+
+          <div class="panel sim-panel" id="simControlPanel">
+            <div class="panel-head-compact">
+              <span class="mono-label">结算演练控制器 · 零人工触发验证</span>
+              <span class="mono-note" id="simHint">快进到截止时间即可触发自动或手工结算</span>
+            </div>
+            <div class="sim-controls-row" id="simControlsBody"></div>
+          </div>
+
+          <div class="panel telemetry-panel">
+            <div class="panel-head-compact">
+              <span class="mono-label">pm-AMM 池子状态 · 高斯不变量实时校核</span>
+              <span class="mono-note tabular" id="detailResidual">|f(x,y;L)| = 0.00e+0</span>
+            </div>
+            <div class="kv-grid tabular" id="poolMetricsGrid"></div>
+          </div>
+
+          <div class="panel trades-panel">
+            <div class="panel-head-compact">
+              <span class="mono-label">链上风格成交流水</span>
+              <span class="mono-note">按时间倒序</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>动作</th>
+                    <th>方向</th>
+                    <th>金额 (tUSDC)</th>
+                    <th>份额</th>
+                    <th>均价</th>
+                    <th>滑点</th>
+                    <th>Slot / 签名</th>
+                  </tr>
+                </thead>
+                <tbody id="tradesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <aside class="detail-right">
+          <div class="panel order-panel" id="orderPanel">
+            <div class="order-tabs" role="tablist">
+              <button class="order-tab active" data-action="BUY" type="button">买入份额</button>
+              <button class="order-tab" data-action="SELL" type="button">卖出份额</button>
+            </div>
+
+            <div class="outcome-selector">
+              <button class="outcome-btn outcome-yes active" data-outcome="YES" type="button">
+                <span class="outcome-name">YES</span>
+                <span class="outcome-price tabular" id="btnPriceYes">$0.500</span>
+              </button>
+              <button class="outcome-btn outcome-no" data-outcome="NO" type="button">
+                <span class="outcome-name">NO</span>
+                <span class="outcome-price tabular" id="btnPriceNo">$0.500</span>
+              </button>
+            </div>
+
+            <div class="input-block">
+              <div class="input-label-row">
+                <label for="tradeAmountInput" class="mono-label" id="amountLabel">投入金额 (tUSDC)</label>
+                <span class="mono-note tabular" id="availableHint">可用: 10,000.00 tUSDC</span>
+              </div>
+              <input
+                id="tradeAmountInput"
+                class="num-input tabular"
+                type="number"
+                min="1"
+                step="any"
+                value="100"
+                placeholder="输入数量"
+              />
+              <div class="quick-amounts" id="quickAmounts"></div>
+            </div>
+
+            <div class="quote-box tabular" id="quoteBox">
+              <div class="quote-row"><span>预计获得</span><strong id="qShares">--</strong></div>
+              <div class="quote-row"><span>成交均价</span><strong id="qAvgPrice">--</strong></div>
+              <div class="quote-row"><span>价格滑点</span><strong id="qSlippage">--</strong></div>
+              <div class="quote-row"><span>成交后 YES 概率</span><strong id="qPriceAfter">--</strong></div>
+              <div class="quote-row"><span>协议费 (0.30%)</span><strong id="qFee">--</strong></div>
+              <div class="quote-row"><span>库存变化 Δx / Δy</span><strong id="qDeltaXY">--</strong></div>
+            </div>
+
+            <button class="btn-primary btn-submit-order" id="submitTradeBtn" type="button">
+              买入 YES
+            </button>
+            <p class="order-error hidden" id="orderError"></p>
+          </div>
+
+          <div class="panel position-panel">
+            <div class="panel-head-compact">
+              <span class="mono-label">我的持仓与派奖</span>
+              <span class="mono-note">1 赢家份额 = 1.00 tUSDC</span>
+            </div>
+            <div id="positionContent" class="position-body tabular"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- 3-Step Create Market Modal -->
+  <div id="createModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wizardTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="mono-label">创盘向导 · 3 步开盘</span>
+          <h2 id="wizardTitle" class="modal-title">新建事件预测盘口</h2>
+        </div>
+        <button class="btn-icon" id="closeCreateBtn" type="button" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.8"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="step-indicator" id="stepIndicator">
+        <div class="step-item active" data-step="1"><span class="step-num">01</span><span>问题与模板</span></div>
+        <div class="step-item" data-step="2"><span class="step-num">02</span><span>截止时间与深度</span></div>
+        <div class="step-item" data-step="3"><span class="step-num">03</span><span>结算源与开盘</span></div>
+      </div>
+
+      <form id="createForm" novalidate>
+        <div class="wizard-step" data-step-panel="1">
+          <label class="mono-label">一键套用模板（体育 / 币价 / 治理）</label>
+          <div class="template-grid" id="templateGrid"></div>
+
+          <div class="form-field">
+            <label for="fQuestion" class="mono-label">预测问题（二元 YES / NO）</label>
+            <input id="fQuestion" class="text-input" type="text" required placeholder="例如：SOL 在 1 小时后是否涨过 $240.00？" />
+          </div>
+
+          <div class="form-field">
+            <div class="input-label-row">
+              <label for="fInitialProb" class="mono-label">初始 YES 概率定价</label>
+              <span class="tabular" id="fInitialProbVal">50%</span>
+            </div>
+            <input id="fInitialProb" class="range-input" type="range" min="15" max="85" step="1" value="50" />
+          </div>
+        </div>
+
+        <div class="wizard-step hidden" data-step-panel="2">
+          <div class="form-field">
+            <label class="mono-label">快速选择截止时间</label>
+            <div class="preset-row" id="durationPresets">
+              <button type="button" class="preset-btn" data-sec="300">5 分钟</button>
+              <button type="button" class="preset-btn active" data-sec="3600">1 小时</button>
+              <button type="button" class="preset-btn" data-sec="14400">4 小时</button>
+              <button type="button" class="preset-btn" data-sec="86400">24 小时</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="fDurationMin" class="mono-label">自定义距结算时长（分钟）</label>
+            <input id="fDurationMin" class="num-input tabular" type="number" min="1" max="43200" value="60" />
+          </div>
+
+          <div class="form-field">
+            <label for="fLiquidity" class="mono-label">pm-AMM 流动性参数 L（决定盘口深度与滑点）</label>
+            <input id="fLiquidity" class="num-input tabular" type="number" min="300" max="50000" step="100" value="1500" />
+            <p class="field-hint">开盘锁定最大外部抵押上界 ⌈L·φ(0)⌉ = <strong id="seedCollateralHint" class="tabular">599</strong> tUSDC（100% 全额兑付）。</p>
+          </div>
+        </div>
+
+        <div class="wizard-step hidden" data-step-panel="3">
+          <div class="form-field">
+            <label class="mono-label">结算方式</label>
+            <div class="preset-row" id="resTypeToggle">
+              <button type="button" class="preset-btn active" data-restype="PYTH_PRICE">Pyth 喂价自动结算</button>
+              <button type="button" class="preset-btn" data-restype="MANUAL">主办方 / 仲裁手工结算</button>
+            </div>
+          </div>
+
+          <div id="pythConfigBlock">
+            <div class="two-col">
+              <div class="form-field">
+                <label for="fSymbol" class="mono-label">Pyth 喂价标的</label>
+                <select id="fSymbol" class="text-input"></select>
+              </div>
+              <div class="form-field">
+                <label for="fOperator" class="mono-label">判定条件（恰等判 NO）</label>
+                <select id="fOperator" class="text-input">
+                  <option value=">">到期价 &gt; 目标价 (YES，恰等判 NO)</option>
+                  <option value="<">到期价 &lt; 目标价 (YES，恰等判 NO)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <div class="input-label-row">
+                <label for="fTargetPrice" class="mono-label">目标价格 (USD)</label>
+                <span class="mono-note tabular" id="fLiveFeedHint">当前喂价: --</span>
+              </div>
+              <input id="fTargetPrice" class="num-input tabular" type="number" step="any" value="240" />
+            </div>
+          </div>
+
+          <div id="manualConfigBlock" class="hidden">
+            <div class="form-field">
+              <label for="fSourceNote" class="mono-label">权威数据源 / 裁决依据</label>
+              <input id="fSourceNote" class="text-input" type="text" placeholder="例如：以官方比赛终场统计或链上投票快照为准" />
+            </div>
+          </div>
+
+          <div class="wizard-summary" id="wizardSummary"></div>
+        </div>
+
+        <p class="order-error hidden" id="wizardError"></p>
+
+        <div class="modal-foot">
+          <button type="button" class="btn-secondary hidden" id="wizardPrevBtn">上一步</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn-primary" id="wizardNextBtn">下一步 →</button>
+            <button type="submit" class="btn-primary hidden" id="wizardSubmitBtn">确认开盘</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

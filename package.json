@@ -1,0 +1,14 @@
+{
+  "name": "eventperps",
+  "version": "1.0.0",
+  "description": "EventPerps (BluSky Studio): 5-minute prediction market engine powered by a Gaussian pm-AMM invariant with Pyth Hermes oracle integration",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node scripts/seed-demo.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
